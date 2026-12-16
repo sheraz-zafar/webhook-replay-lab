@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Webhook Replay Lab</title><style>
+:root{color-scheme:dark;font:16px/1.6 system-ui}body{margin:0;background:#111827;color:#e5e7eb}main{max-width:46rem;margin:auto;padding:4rem 1.25rem}h1{font-size:clamp(2.2rem,7vw,3.8rem);line-height:1.04;margin:.35em 0}small{letter-spacing:.12em;color:#99f6e4}p{max-width:60ch}section{background:#1f2937;border:1px solid #4b5563;border-radius:.9rem;padding:1.25rem}button{font:inherit;background:#99f6e4;color:#111827;border:0;border-radius:.4rem;margin:.35rem;padding:.5rem .8rem;cursor:pointer}button:focus-visible{outline:3px solid #fff;outline-offset:3px}a{color:#99f6e4}</style>
+<main><small>RUST / WEBASSEMBLY · RELIABILITY LAB</small><h1>What happens when a webhook arrives twice?</h1><p>Replay three synthetic delivery failures in the same Rust engine used by the tests. There is no backend, external data, or real event payload.</p><section aria-label="Replay scenarios"><button data-i="0" disabled>Duplicate delivery</button><button data-i="1" disabled>Out of order</button><button data-i="2" disabled>Transient failure</button><p id="status" role="status">Loading Rust engine…</p><ol id="timeline"></ol></section><p>This lab uses an in-memory ledger and assumes provider object revisions. A real service needs durable transactional storage and crash recovery.</p><a href="https://github.com/sheraz-zafar/webhook-replay-lab">View Rust source</a></main>
+<script type="module">
+const labels=['','Applied','Duplicate ignored','Stale ignored','Deferred for retry'];
+const events=[['Event 11 · v2','Event 11 · v2 again','Event 13 · v3'],['Event 11 · v2','Event 12 · v1 arrives late','Event 13 · v3'],['Event 11 · v2','Event 13 · v3 first attempt','Event 13 · v3 retry']];
+const status=document.querySelector('#status'), timeline=document.querySelector('#timeline');
+try {
+  const response=await fetch('./replay.wasm');
+  if(!response.ok) throw new Error('Wasm unavailable');
+  const {instance}=await WebAssembly.instantiate(await response.arrayBuffer());
+  function run(i){const raw=instance.exports.run_scenario(i); timeline.replaceChildren(...events[i].map((event,n)=>{const li=document.createElement('li');li.textContent=event+': '+labels[(raw>>>(n*4))&15];return li;}));status.textContent='Final object version: '+(raw>>>12);}
+  for(const b of document.querySelectorAll('button')){b.disabled=false;b.addEventListener('click',()=>run(Number(b.dataset.i)));}run(0);
+} catch {status.textContent='The Rust engine could not load. See the source to build locally.';}
+</script></html>
